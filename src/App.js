@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
-import { X, ChevronDown, Menu, Calendar, Users, TrendingUp, Award, ExternalLink, Filter } from 'lucide-react';
+import { ChevronDown, Menu, Calendar, Users, TrendingUp, Award, Filter } from 'lucide-react';
 
 const useRecruitingData = () => {
   const [data, setData] = useState({
@@ -46,51 +46,6 @@ const getPlayerFromLinkedRecord = (linkedRecordIds, playersData) => {
   if (!linkedRecordIds || linkedRecordIds.length === 0) return null;
   const playerId = linkedRecordIds[0];
   return playersData.find(p => p.id === playerId);
-};
-
-const isPlayerClickable = (player) => {
-  if (!player) return false;
-  const fields = player.fields || player;
-  // FIX #1: Make players with contact info OR highlights clickable
-  return !!(
-    fields['Highlight URL'] || 
-    fields['Player Photo URL'] ||
-    fields['X Handle'] ||
-    fields['Instagram Handle'] ||
-    fields['Email']
-  );
-};
-
-const getYouTubeEmbedUrl = (url) => {
-  if (!url) return null;
-  
-  // YouTube
-  const youtubeMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\s]+)/);
-  if (youtubeMatch) return `https://www.youtube.com/embed/${youtubeMatch[1]}`;
-  
-  // Vimeo
-  const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
-  if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  
-  // Hudl
-  if (url.includes('hudl.com')) {
-    const hudlMatch = url.match(/hudl\.com\/.*\/([a-zA-Z0-9]+)/);
-    if (hudlMatch) return url; // Hudl embeds work with direct URL in iframe
-  }
-  
-  // X/Twitter
-  if (url.includes('twitter.com') || url.includes('x.com')) {
-    // For Twitter/X videos, we'll return the URL as-is and handle it differently in the player modal
-    return url;
-  }
-  
-  // FieldLevel
-  if (url.includes('fieldlevel.com')) {
-    const fieldLevelMatch = url.match(/fieldlevel\.com\/video\/([a-zA-Z0-9-]+)/);
-    if (fieldLevelMatch) return url; // FieldLevel embeds work with direct URL
-  }
-  
-  return url;
 };
 
 const formatDate = (dateString) => {
@@ -157,17 +112,10 @@ function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const recruitingData = useRecruitingData();
 
   const currentPage = location.pathname === '/' ? 'home' : location.pathname.substring(1);
-
-  const handlePlayerClick = (playerRecord) => {
-    if (isPlayerClickable(playerRecord)) {
-      setSelectedPlayer(playerRecord);
-    }
-  };
 
   const handleNavigate = (page) => {
     const path = page === 'home' ? '/' : `/${page}`;
@@ -211,19 +159,6 @@ function AppContent() {
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
-        }
-
-        .clickable-name {
-          cursor: pointer;
-          color: var(--cyan);
-          text-decoration: none;
-          transition: all 0.2s ease;
-          border-bottom: 2px solid transparent;
-        }
-
-        .clickable-name:hover {
-          color: var(--purple);
-          border-bottom-color: var(--purple);
         }
 
         .card-hover {
@@ -502,25 +437,21 @@ function AppContent() {
               <HomePage 
                 data={recruitingData} 
                 onNavigate={handleNavigate}
-                onPlayerClick={handlePlayerClick}
               />
             } />
             <Route path="/commitments" element={
               <CommitmentsPage 
                 data={recruitingData}
-                onPlayerClick={handlePlayerClick}
               />
             } />
             <Route path="/transfers" element={
               <TransfersPage 
                 data={recruitingData}
-                onPlayerClick={handlePlayerClick}
               />
             } />
             <Route path="/portal-watch" element={
               <PrePortalPage 
                 data={recruitingData}
-                onPlayerClick={handlePlayerClick}
               />
             } />
             <Route path="/resources" element={
@@ -529,14 +460,6 @@ function AppContent() {
           </Routes>
         )}
       </main>
-
-      {selectedPlayer && (
-        <PlayerModal 
-          player={selectedPlayer}
-          data={recruitingData}
-          onClose={() => setSelectedPlayer(null)}
-        />
-      )}
 
       <Footer />
     </div>
@@ -628,7 +551,7 @@ function NavLink({ active, onClick, children }) {
 }
 
 // ===== HOME PAGE =====
-function HomePage({ data, onNavigate, onPlayerClick }) {
+function HomePage({ data, onNavigate }) {
   const stats = useMemo(() => {
     const currentYearCommitments = data.commitments.filter(c => 
       c.fields.Status === 'Current Cycle'
@@ -797,7 +720,6 @@ function HomePage({ data, onNavigate, onPlayerClick }) {
             <ActivityCard 
               key={idx} 
               activity={activity} 
-              onPlayerClick={onPlayerClick}
               style={{ animationDelay: `${idx * 0.05}s` }}
             />
           ))}
@@ -868,9 +790,8 @@ function CTAButton({ onClick, children, primary }) {
   );
 }
 
-function ActivityCard({ activity, onPlayerClick, style }) {
+function ActivityCard({ activity, style }) {
   const player = activity.player;
-  const isClickable = isPlayerClickable(player);
   const positions = Array.isArray(player.fields.Position) ? player.fields.Position : [player.fields.Position].filter(Boolean);
 
   return (
@@ -888,19 +809,9 @@ function ActivityCard({ activity, onPlayerClick, style }) {
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
           <div style={{ flex: 1 }}>
-            {isClickable ? (
-              <span 
-                className="clickable-name"
-                onClick={() => onPlayerClick(player)}
-                style={{ fontSize: '18px', fontWeight: '700', display: 'block', marginBottom: '8px' }}
-              >
-                {player.fields['Player Name']}
-              </span>
-            ) : (
-              <span style={{ fontSize: '18px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
-                {player.fields['Player Name']}
-              </span>
-            )}
+            <span style={{ fontSize: '18px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
+              {player.fields['Player Name']}
+            </span>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {positions.map((pos, idx) => (
                 <span key={idx} className={`position-badge position-${pos}`}>{pos}</span>
@@ -956,7 +867,7 @@ function ActivityCard({ activity, onPlayerClick, style }) {
 }
 
 // ===== COMMITMENTS PAGE =====
-function CommitmentsPage({ data, onPlayerClick }) {
+function CommitmentsPage({ data }) {
   const [activeTab, setActiveTab] = useState('2027');
   const [filters, setFilters] = useState({
     position: 'All',
@@ -1072,7 +983,6 @@ function CommitmentsPage({ data, onPlayerClick }) {
             key={commitment.id}
             commitment={commitment}
             player={getPlayerFromLinkedRecord(commitment.fields.Player, data.players)}
-            onPlayerClick={onPlayerClick}
             style={{ animationDelay: `${idx * 0.02}s` }}
           />
         ))}
@@ -1087,10 +997,9 @@ function CommitmentsPage({ data, onPlayerClick }) {
   );
 }
 
-function CommitmentCard({ commitment, player, onPlayerClick, style }) {
+function CommitmentCard({ commitment, player, style }) {
   if (!player) return null;
   
-  const isClickable = isPlayerClickable(player);
   const positions = Array.isArray(player.fields.Position) ? player.fields.Position : [player.fields.Position].filter(Boolean);
 
   return (
@@ -1108,19 +1017,9 @@ function CommitmentCard({ commitment, player, onPlayerClick, style }) {
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
           <div>
-            {isClickable ? (
-              <span 
-                className="clickable-name"
-                onClick={() => onPlayerClick(player)}
-                style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}
-              >
-                {player.fields['Player Name']}
-              </span>
-            ) : (
-              <span style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
-                {player.fields['Player Name']}
-              </span>
-            )}
+            <span style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
+              {player.fields['Player Name']}
+            </span>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
               {positions.map((pos, idx) => (
                 <span key={idx} className={`position-badge position-${pos}`}>{pos}</span>
@@ -1249,7 +1148,7 @@ function TabButton({ active, onClick, children }) {
 }
 
 // ===== TRANSFERS PAGE =====
-function TransfersPage({ data, onPlayerClick }) {
+function TransfersPage({ data }) {
   const [activeTab, setActiveTab] = useState('current');
   const [filters, setFilters] = useState({
     position: 'All',
@@ -1385,7 +1284,6 @@ function TransfersPage({ data, onPlayerClick }) {
             key={transfer.id}
             transfer={transfer}
             player={getPlayerFromLinkedRecord(transfer.fields.Player, data.players)}
-            onPlayerClick={onPlayerClick}
             style={{ animationDelay: `${idx * 0.02}s` }}
           />
         ))}
@@ -1400,10 +1298,9 @@ function TransfersPage({ data, onPlayerClick }) {
   );
 }
 
-function TransferCard({ transfer, player, onPlayerClick, style }) {
+function TransferCard({ transfer, player, style }) {
   if (!player) return null;
   
-  const isClickable = isPlayerClickable(player);
   const positions = Array.isArray(player.fields.Position) ? player.fields.Position : [player.fields.Position].filter(Boolean);
 
   return (
@@ -1421,19 +1318,9 @@ function TransferCard({ transfer, player, onPlayerClick, style }) {
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
           <div>
-            {isClickable ? (
-              <span 
-                className="clickable-name"
-                onClick={() => onPlayerClick(player)}
-                style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}
-              >
-                {player.fields['Player Name']}
-              </span>
-            ) : (
-              <span style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
-                {player.fields['Player Name']}
-              </span>
-            )}
+            <span style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
+              {player.fields['Player Name']}
+            </span>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
               {positions.map((pos, idx) => (
                 <span key={idx} className={`position-badge position-${pos}`}>{pos}</span>
@@ -1527,7 +1414,7 @@ function TransferCard({ transfer, player, onPlayerClick, style }) {
 }
 
 // ===== PRE-PORTAL PAGE =====
-function PrePortalPage({ data, onPlayerClick }) {
+function PrePortalPage({ data }) {
   const [filters, setFilters] = useState({
     position: 'All',
     currentSchool: 'All',
@@ -1711,7 +1598,6 @@ function PrePortalPage({ data, onPlayerClick }) {
             key={prePortal.id}
             prePortal={prePortal}
             player={getPlayerFromLinkedRecord(prePortal.fields.Player, data.players)}
-            onPlayerClick={onPlayerClick}
             data={data}
             style={{ animationDelay: `${idx * 0.02}s` }}
           />
@@ -1727,10 +1613,9 @@ function PrePortalPage({ data, onPlayerClick }) {
   );
 }
 
-function PrePortalCard({ prePortal, player, onPlayerClick, data, style }) {
+function PrePortalCard({ prePortal, player, data, style }) {
   if (!player) return null;
   
-  const isClickable = isPlayerClickable(player);
   const positions = Array.isArray(player.fields.Position) ? player.fields.Position : [player.fields.Position].filter(Boolean);
   
   // Check if player has landed (has Transfer Destination linked)
@@ -1753,19 +1638,9 @@ function PrePortalCard({ prePortal, player, onPlayerClick, data, style }) {
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
           <div>
-            {isClickable ? (
-              <span 
-                className="clickable-name"
-                onClick={() => onPlayerClick(player)}
-                style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}
-              >
-                {player.fields['Player Name']}
-              </span>
-            ) : (
-              <span style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
-                {player.fields['Player Name']}
-              </span>
-            )}
+            <span style={{ fontSize: '20px', fontWeight: '700', display: 'block', marginBottom: '8px' }}>
+              {player.fields['Player Name']}
+            </span>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {positions.map((pos, idx) => (
                 <span key={idx} className={`position-badge position-${pos}`}>{pos}</span>
@@ -1982,412 +1857,6 @@ function ResourcesPage() {
               If you'd like your information removed from our database, email us at wsocrecruits@gmail.com with your name and we'll process your request promptly.
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ===== PLAYER MODAL =====
-function PlayerModal({ player, data, onClose }) {
-  const playerFields = player.fields;
-  const positions = Array.isArray(playerFields.Position) ? playerFields.Position : [playerFields.Position].filter(Boolean);
-  
-  // Find related activities
-  const commitment = data.commitments.find(c => 
-    c.fields.Player && c.fields.Player.includes(player.id)
-  );
-  
-  const transfer = data.transfers.find(t => 
-    t.fields.Player && t.fields.Player.includes(player.id)
-  );
-  
-  const prePortal = data.prePortal.find(p => 
-    p.fields.Player && p.fields.Player.includes(player.id)
-  );
-
-  const embedUrl = getYouTubeEmbedUrl(playerFields['Highlight URL']);
-
-  useEffect(() => {
-    const handleEscape = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [onClose]);
-
-  return (
-    <div 
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'rgba(0, 0, 0, 0.9)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        padding: '20px',
-        overflowY: 'auto'
-      }}
-      onClick={onClose}
-    >
-      <div 
-        style={{
-          background: 'linear-gradient(135deg, rgba(123, 63, 242, 0.1), rgba(0, 217, 255, 0.1))',
-          backdropFilter: 'blur(20px)',
-          border: '2px solid rgba(123, 63, 242, 0.3)',
-          borderRadius: '16px',
-          maxWidth: '800px',
-          width: '100%',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          position: 'relative'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={onClose}
-          style={{
-            position: 'absolute',
-            top: '20px',
-            right: '20px',
-            background: 'rgba(255, 255, 255, 0.1)',
-            border: '2px solid rgba(255, 255, 255, 0.3)',
-            borderRadius: '50%',
-            width: '40px',
-            height: '40px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            color: 'white',
-            transition: 'all 0.2s ease',
-            zIndex: 10
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'var(--purple)';
-            e.currentTarget.style.borderColor = 'var(--purple)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)';
-            e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.3)';
-          }}
-        >
-          <X size={24} />
-        </button>
-
-        <div style={{ padding: '40px' }}>
-          {/* Header */}
-          <div style={{ marginBottom: '32px' }}>
-            <h2 style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '40px',
-              marginBottom: '16px',
-              letterSpacing: '1px'
-            }}>
-              {playerFields['Player Name']}
-            </h2>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-              {positions.map((pos, idx) => (
-                <span key={idx} className={`position-badge position-${pos}`} style={{ fontSize: '13px', padding: '6px 14px' }}>
-                  {pos}
-                </span>
-              ))}
-            </div>
-            <div style={{ fontSize: '16px', color: 'var(--text-secondary)' }}>
-              {commitment && `Class of ${playerFields['Grad Year']}`}
-              {!commitment && prePortal && playerFields['Grad Year'] && `Grad Year: ${playerFields['Grad Year']}`}
-              {playerFields['Club Team'] && ` • ${playerFields['Club Team']}`}
-            </div>
-          </div>
-
-          {/* Player Photo */}
-          {playerFields['Player Photo URL'] && (
-            <div style={{ marginBottom: '32px' }}>
-              <img 
-                src={playerFields['Player Photo URL']}
-                alt={playerFields['Player Name']}
-                style={{
-                  width: '100%',
-                  maxHeight: '400px',
-                  objectFit: 'cover',
-                  borderRadius: '12px',
-                  border: '2px solid rgba(123, 63, 242, 0.3)'
-                }}
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                }}
-              />
-            </div>
-          )}
-
-          {/* Highlight Video */}
-          {embedUrl && (
-            <div style={{ marginBottom: '32px' }}>
-              <h3 style={{
-                fontSize: '20px',
-                marginBottom: '16px',
-                color: 'var(--cyan)',
-                fontWeight: '700'
-              }}>
-                Highlight Reel
-              </h3>
-              {(embedUrl.includes('twitter.com') || embedUrl.includes('x.com')) ? (
-                <a
-                  href={embedUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '12px',
-                    padding: '20px',
-                    background: 'rgba(0, 217, 255, 0.1)',
-                    border: '2px solid rgba(0, 217, 255, 0.3)',
-                    borderRadius: '12px',
-                    color: 'var(--cyan)',
-                    textDecoration: 'none',
-                    fontWeight: '600',
-                    fontSize: '16px',
-                    transition: 'all 0.2s ease'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'rgba(0, 217, 255, 0.2)';
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'rgba(0, 217, 255, 0.1)';
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
-                  <ExternalLink size={20} />
-                  Watch Highlights on {embedUrl.includes('x.com') ? 'X' : 'Twitter'}
-                </a>
-              ) : (
-                <div className="video-wrapper">
-                  <iframe
-                    src={embedUrl}
-                    title="Player Highlight"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Bio/Notes */}
-          {playerFields['Bio/Notes'] && (
-            <div style={{ marginBottom: '32px' }}>
-              <h3 style={{
-                fontSize: '20px',
-                marginBottom: '16px',
-                color: 'var(--cyan)',
-                fontWeight: '700'
-              }}>
-                About
-              </h3>
-              <p style={{ color: 'var(--text-secondary)', lineHeight: '1.8' }}>
-                {playerFields['Bio/Notes']}
-              </p>
-            </div>
-          )}
-
-          {/* Contact Section */}
-          {(playerFields['X Handle'] || playerFields['Instagram Handle'] || playerFields['Email']) && (
-            <div style={{ marginBottom: '32px' }}>
-              <h3 style={{
-                fontSize: '20px',
-                marginBottom: '16px',
-                color: 'var(--cyan)',
-                fontWeight: '700'
-              }}>
-                Contact
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {playerFields['X Handle'] && (
-                  <a 
-                    href={`https://twitter.com/${playerFields['X Handle'].replace('@', '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '12px 16px',
-                      background: 'rgba(0, 217, 255, 0.1)',
-                      border: '1px solid rgba(0, 217, 255, 0.3)',
-                      borderRadius: '8px',
-                      color: 'var(--cyan)',
-                      textDecoration: 'none',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'rgba(0, 217, 255, 0.2)';
-                      e.currentTarget.style.transform = 'translateX(4px)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'rgba(0, 217, 255, 0.1)';
-                      e.currentTarget.style.transform = 'translateX(0)';
-                    }}
-                  >
-                    <span style={{ fontWeight: '600' }}>{playerFields['X Handle']}</span>
-                    <ExternalLink size={16} style={{ marginLeft: 'auto' }} />
-                  </a>
-                )}
-
-                {playerFields['Instagram Handle'] && (
-                  <a 
-                    href={`https://instagram.com/${playerFields['Instagram Handle'].replace('@', '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '12px 16px',
-                      background: 'rgba(123, 63, 242, 0.1)',
-                      border: '1px solid rgba(123, 63, 242, 0.3)',
-                      borderRadius: '8px',
-                      color: 'var(--purple)',
-                      textDecoration: 'none',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'rgba(123, 63, 242, 0.2)';
-                      e.currentTarget.style.transform = 'translateX(4px)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'rgba(123, 63, 242, 0.1)';
-                      e.currentTarget.style.transform = 'translateX(0)';
-                    }}
-                  >
-                    <span style={{ fontSize: '20px' }}>📷</span>
-                    <span style={{ fontWeight: '600' }}>{playerFields['Instagram Handle']}</span>
-                    <ExternalLink size={16} style={{ marginLeft: 'auto' }} />
-                  </a>
-                )}
-
-                {playerFields['Email'] && (
-                  <a 
-                    href={`mailto:${playerFields['Email']}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '12px 16px',
-                      background: 'rgba(255, 140, 66, 0.1)',
-                      border: '1px solid rgba(255, 140, 66, 0.3)',
-                      borderRadius: '8px',
-                      color: 'var(--orange)',
-                      textDecoration: 'none',
-                      transition: 'all 0.2s ease'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'rgba(255, 140, 66, 0.2)';
-                      e.currentTarget.style.transform = 'translateX(4px)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'rgba(255, 140, 66, 0.1)';
-                      e.currentTarget.style.transform = 'translateX(0)';
-                    }}
-                  >
-                    <span style={{ fontSize: '20px' }}>📧</span>
-                    <span style={{ fontWeight: '600' }}>{playerFields['Email']}</span>
-                    <ExternalLink size={16} style={{ marginLeft: 'auto' }} />
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Related Activity */}
-          {(commitment || transfer || prePortal) && (
-            <div>
-              <h3 style={{
-                fontSize: '20px',
-                marginBottom: '16px',
-                color: 'var(--cyan)',
-                fontWeight: '700'
-              }}>
-                Recent Activity
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {commitment && (
-                  <div style={{
-                    background: 'rgba(255, 140, 66, 0.1)',
-                    border: '1px solid rgba(255, 140, 66, 0.3)',
-                    borderRadius: '8px',
-                    padding: '16px'
-                  }}>
-                    <div style={{ fontWeight: '700', color: 'var(--orange)', marginBottom: '4px' }}>
-                      COMMITTED
-                    </div>
-                    <div style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-                      to <strong style={{ color: 'white' }}>{commitment.fields['Committed School']}</strong>
-                      {commitment.fields['Commitment Date'] && ` on ${formatDate(commitment.fields['Commitment Date'])}`}
-                    </div>
-                  </div>
-                )}
-
-                {transfer && (
-                  <div style={{
-                    background: 'rgba(123, 63, 242, 0.1)',
-                    border: '1px solid rgba(123, 63, 242, 0.3)',
-                    borderRadius: '8px',
-                    padding: '16px'
-                  }}>
-                    <div style={{ fontWeight: '700', color: 'var(--purple)', marginBottom: '4px' }}>
-                      TRANSFERRED
-                    </div>
-                    <div style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-                      from <strong>{transfer.fields['Previous School']}</strong> to <strong style={{ color: 'var(--cyan)' }}>{transfer.fields['New School']}</strong>
-                      {transfer.fields['Transfer Date'] && ` on ${formatDate(transfer.fields['Transfer Date'])}`}
-                    </div>
-                  </div>
-                )}
-
-                {prePortal && (
-                  <div style={{
-                    background: 'rgba(0, 217, 255, 0.1)',
-                    border: '1px solid rgba(0, 217, 255, 0.3)',
-                    borderRadius: '8px',
-                    padding: '16px'
-                  }}>
-                    <div style={{ fontWeight: '700', color: 'var(--cyan)', marginBottom: '4px' }}>
-                      PRE-PORTAL ANNOUNCEMENT
-                    </div>
-                    <div style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>
-                      Announced intent to enter portal from <strong>{prePortal.fields['Current School']}</strong>
-                      {prePortal.fields['Announcement Date'] && ` on ${formatDate(prePortal.fields['Announcement Date'])}`}
-                      {prePortal.fields['Expected Portal Window'] && (
-                        <div style={{ marginTop: '4px' }}>
-                          Expected window: {prePortal.fields['Expected Portal Window']}
-                        </div>
-                      )}
-                      {prePortal.fields['Years of Eligibility'] && (
-                        <div style={{ 
-                          marginTop: '8px',
-                          padding: '6px 10px',
-                          background: 'rgba(0, 217, 255, 0.15)',
-                          borderRadius: '4px',
-                          display: 'inline-block',
-                          fontSize: '12px',
-                          fontWeight: '600'
-                        }}>
-                          {prePortal.fields['Years of Eligibility']} years of eligibility remaining
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

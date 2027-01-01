@@ -6,8 +6,9 @@ const listings = {
   prePortal: ['Player', 'Announcement Date', 'Current School', 'Expected Portal Window',
     'Years of Eligibility', 'Transfer Destination']
 };
+// This response is public and shared across requests. Never mix in recruiting
+// profiles, contact fields, social links or free text from a player's bio.
 const card = ['Player Name', 'Position', 'Grad Year', 'Club Team'];
-const profile = ['Highlight URL', 'Player Photo URL', 'X Handle', 'Instagram Handle', 'Email'];
 const headers = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
 
 function select(fields, names) {
@@ -53,10 +54,6 @@ function publicData({ players, ...tables }) {
   for (const row of players) {
     if (!linked.has(row.id)) continue;
     const fields = select(row.fields, card);
-    // Only profiles already accessible from a listing have a detail view.
-    if (profile.some(key => row.fields[key])) {
-      Object.assign(fields, select(row.fields, [...profile, 'Bio/Notes']));
-    }
     result.players.push({ id: idFor(row.id), fields });
   }
   return result;
@@ -79,6 +76,9 @@ async function readListings() {
   for (const [key, table] of Object.entries(sources)) {
     tables[key] = [];
     const url = new URL('https://api.airtable.com/v0/' + encodeURIComponent(base) + '/' + encodeURIComponent(table));
+    if (key === 'players') {
+      for (const field of card) url.searchParams.append('fields[]', field);
+    }
     const cursors = new Set();
     for (;;) {
       const wait = next - Date.now();

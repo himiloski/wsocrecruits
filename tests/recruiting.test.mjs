@@ -17,6 +17,7 @@ async function setup(t, env, get) {
 test('site has no direct browser data connection', async () => {
   const src = await readFile(new URL('../src/App.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /api\.airtable\.com|REACT_APP_|Bearer |localStorage\.setItem/);
+  assert.doesNotMatch(src, /PlayerModal|clickable-name|Highlight URL|Instagram Handle|Player Photo URL|Bio\/Notes/);
   assert.match(src, /fetch\('\/\.netlify\/functions\/recruiting'/);
 });
 
@@ -47,7 +48,9 @@ test('pagination, linked cards, hidden fields, and request coalescing', async t 
   const tables = {
     Players: [
       {id:'raw1',fields:{'Player Name':'Example One', Position:['GK'], 'Private field':sample, 'Bio/Notes':sample}},
-      {id:'raw2',fields:{'Player Name':'Example Two','X Handle':'@example', 'Grad Year':2027}},
+      {id:'raw2',fields:{'Player Name':'Example Two','Grad Year':2027,'X Handle':'@example',
+        'Instagram Handle':sample, Email:sample, Phone:sample, 'Guardian Email':sample,
+        'Bio/Notes':sample, 'Highlight URL':'https://x.com/example/status/1', 'Player Photo URL':sample}},
       {id:'raw3',fields:{'Player Name':sample, Email:sample}}
     ],
     Commitments: [{id:'rawC',fields:{Player:['raw1'], 'Committed School':'Example', Internal:sample}}],
@@ -60,6 +63,7 @@ test('pagination, linked cards, hidden fields, and request coalescing', async t 
     assert.equal(init.redirect, 'error');
     const key = decodeURIComponent(u.pathname.split('/').pop());
     if (key === 'Players') {
+      assert.deepEqual(u.searchParams.getAll('fields[]'), ['Player Name', 'Position', 'Grad Year', 'Club Team']);
       if (!u.searchParams.has('offset')) return Response.json({records:tables.Players.slice(0,1), offset:'next+page'});
       assert.equal(u.searchParams.get('offset'), 'next+page');
       return Response.json({records:tables.Players.slice(1)});
@@ -74,7 +78,7 @@ test('pagination, linked cards, hidden fields, and request coalescing', async t 
   assert.equal(fetch.mock.calls.length, 5);
   assert.equal(data.players.length, 2);
   assert.equal(data.totalPlayers, 3);
-  assert.equal(data.players[1].fields['X Handle'], '@example');
+  assert.deepEqual(data.players[1].fields, {'Player Name':'Example Two', 'Grad Year':2027});
   assert.equal(data.commitments[0].fields.Player[0], data.players[0].id);
   assert.equal(data.prePortal[0].fields['Transfer Destination'][0], data.transfers[0].id);
   assert.equal(data.transfers[0].fields.Player[0], data.players[1].id);
