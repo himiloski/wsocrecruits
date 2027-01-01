@@ -2,96 +2,40 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { X, ChevronDown, Menu, Calendar, Users, TrendingUp, Award, ExternalLink, Filter } from 'lucide-react';
 
-// ===== AIRTABLE CONFIGURATION =====
-const AIRTABLE_CONFIG = {
-  token: process.env.REACT_APP_AIRTABLE_TOKEN || 'YOUR_TOKEN_HERE',
-  baseId: process.env.REACT_APP_AIRTABLE_BASE_ID || 'YOUR_BASE_ID',
-  tables: {
-    players: process.env.REACT_APP_PLAYERS_TABLE_ID || 'Players',
-    commitments: process.env.REACT_APP_COMMITMENTS_TABLE_ID || 'Commitments',
-    transfers: process.env.REACT_APP_TRANSFERS_TABLE_ID || 'Transfers',
-    prePortal: process.env.REACT_APP_PREPORTAL_TABLE_ID || 'Pre-Portal Announcements'
-  }
-};
-
-// ===== AIRTABLE API UTILITIES =====
-const fetchAirtableTable = async (tableName) => {
-  const url = `https://api.airtable.com/v0/${AIRTABLE_CONFIG.baseId}/${tableName}`;
-  let allRecords = [];
-  let offset = null;
-
-  try {
-    do {
-      const params = new URLSearchParams();
-      if (offset) params.append('offset', offset);
-      
-      const response = await fetch(`${url}?${params}`, {
-        headers: {
-          'Authorization': `Bearer ${AIRTABLE_CONFIG.token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (!response.ok) throw new Error(`Airtable API error: ${response.status}`);
-      
-      const data = await response.json();
-      allRecords = [...allRecords, ...data.records];
-      offset = data.offset;
-    } while (offset);
-
-    return allRecords;
-  } catch (error) {
-    console.error(`Error fetching ${tableName}:`, error);
-    throw error;
-  }
-};
-
-const useAirtableData = () => {
+const useRecruitingData = () => {
   const [data, setData] = useState({
-    players: [],
-    commitments: [],
-    transfers: [],
-    prePortal: [],
-    loading: true,
-    error: null
+    players: [], commitments: [], transfers: [], prePortal: [],
+    totalPlayers: 0, loading: true, error: null
   });
 
   useEffect(() => {
-    const fetchData = async () => {
-      const cacheKey = 'wsoc_data';
-      const cacheTimeKey = 'wsoc_data_time';
-      const cacheDuration = 5 * 60 * 1000; // 5 minutes
-
-      // Check cache
-      const cachedData = localStorage.getItem(cacheKey);
-      const cachedTime = localStorage.getItem(cacheTimeKey);
-      
-      if (cachedData && cachedTime && (Date.now() - parseInt(cachedTime) < cacheDuration)) {
-        setData({ ...JSON.parse(cachedData), loading: false, error: null });
-        return;
-      }
-
+    // Discard older responses containing complete records, even on a cache hit.
+    try {
+      localStorage.removeItem('wsoc_data');
+      localStorage.removeItem('wsoc_data_time');
+    } catch {
+      // Browser storage is optional.
+    }
+    const controller = new AbortController();
+    const load = async () => {
       try {
-        const [players, commitments, transfers, prePortal] = await Promise.all([
-          fetchAirtableTable(AIRTABLE_CONFIG.tables.players),
-          fetchAirtableTable(AIRTABLE_CONFIG.tables.commitments),
-          fetchAirtableTable(AIRTABLE_CONFIG.tables.transfers),
-          fetchAirtableTable(AIRTABLE_CONFIG.tables.prePortal)
-        ]);
-
-        const newData = { players, commitments, transfers, prePortal };
-        
-        // Cache the data
-        localStorage.setItem(cacheKey, JSON.stringify(newData));
-        localStorage.setItem(cacheTimeKey, Date.now().toString());
-
-        setData({ ...newData, loading: false, error: null });
-      } catch (error) {
-        setData(prev => ({ ...prev, loading: false, error: error.message }));
+        const response = await fetch('/.netlify/functions/recruiting', {
+          signal: controller.signal, credentials: 'omit'
+        });
+        if (!response.ok) throw new Error();
+        const records = await response.json();
+        if (!['players', 'commitments', 'transfers', 'prePortal'].every(key => Array.isArray(records[key]))) {
+          throw new Error();
+        }
+        if (!controller.signal.aborted) setData({ ...records, loading: false, error: null });
+      } catch {
+        if (!controller.signal.aborted) setData(prev => ({
+          ...prev, loading: false, error: 'Recruiting data is temporarily unavailable. Please try again.'
+        }));
       }
     };
-
-    fetchData();
+    load();
+    return () => controller.abort();
   }, []);
 
   return data;
@@ -215,7 +159,7 @@ function AppContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const airtableData = useAirtableData();
+  const recruitingData = useRecruitingData();
 
   const currentPage = location.pathname === '/' ? 'home' : location.pathname.substring(1);
 
@@ -549,33 +493,33 @@ function AppContent() {
       )}
 
       <main style={{ paddingTop: '140px' }}>
-        {airtableData.loading && <LoadingState />}
-        {airtableData.error && <ErrorState error={airtableData.error} />}
+        {recruitingData.loading && <LoadingState />}
+        {recruitingData.error && <ErrorState error={recruitingData.error} />}
         
-        {!airtableData.loading && !airtableData.error && (
+        {!recruitingData.loading && !recruitingData.error && (
           <Routes>
             <Route path="/" element={
               <HomePage 
-                data={airtableData} 
+                data={recruitingData} 
                 onNavigate={handleNavigate}
                 onPlayerClick={handlePlayerClick}
               />
             } />
             <Route path="/commitments" element={
               <CommitmentsPage 
-                data={airtableData}
+                data={recruitingData}
                 onPlayerClick={handlePlayerClick}
               />
             } />
             <Route path="/transfers" element={
               <TransfersPage 
-                data={airtableData}
+                data={recruitingData}
                 onPlayerClick={handlePlayerClick}
               />
             } />
             <Route path="/portal-watch" element={
               <PrePortalPage 
-                data={airtableData}
+                data={recruitingData}
                 onPlayerClick={handlePlayerClick}
               />
             } />
@@ -589,7 +533,7 @@ function AppContent() {
       {selectedPlayer && (
         <PlayerModal 
           player={selectedPlayer}
-          data={airtableData}
+          data={recruitingData}
           onClose={() => setSelectedPlayer(null)}
         />
       )}
@@ -695,7 +639,7 @@ function HomePage({ data, onNavigate, onPlayerClick }) {
     ).length;
 
     const activePrePortal = data.prePortal.length;
-    const totalPlayers = data.players.length;
+    const totalPlayers = data.totalPlayers;
 
     return { currentYearCommitments, currentYearTransfers, activePrePortal, totalPlayers };
   }, [data]);
